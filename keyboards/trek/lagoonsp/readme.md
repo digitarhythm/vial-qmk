@@ -18,7 +18,12 @@ See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_to
 
 ## Firmware
 
-Prebuilt Vial firmware with **HostOS** enabled (`include quantum/host_os/host_os.mk`, 16 entries, `HOS(0)`–`HOS(15)`):
+Prebuilt Vial firmware with **HostOS** enabled (`include quantum/host_os/host_os.mk`, 16 entries, `HOS(0)`–`HOS(15)`).
+There are 48 tap dance slots (`VIAL_TAP_DANCE_ENTRIES 48`): `TD(0)`–`TD(31)` are normal tap dances and
+the last 16 (`TD(32)`–`TD(47)`) are the HostOS entries.
+Firmware built before this change had 32 slots (HostOS in `TD(16)`–`TD(31)`), so tap dance and HostOS
+entries in a `.vil` saved from it land in different slots; check both after loading it.
+See `docs/tapdance-48-spec.md`.
 
 * [trek_lagoonsp_default.uf2](trek_lagoonsp_default.uf2) — keymap `default`
 

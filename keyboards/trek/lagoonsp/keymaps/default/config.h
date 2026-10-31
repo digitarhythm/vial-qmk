@@ -20,6 +20,9 @@
 #define VIAL_UNLOCK_COMBO_COLS { 0, 0 }
 #define VIAL_UNLOCK_COMBO_ROWS { 0, 1 }
 
+// 48 tap dance slots: TD(0)-TD(31) are normal tap dances, the last 16 (hostOS.count in vial.json) are HOS(0)-HOS(15)
+#define VIAL_TAP_DANCE_ENTRIES 48
+
 /* Select hand configuration */
 
 #define TAPPING_TERM 200

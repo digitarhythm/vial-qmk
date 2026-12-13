@@ -41,7 +41,7 @@ QMK の `platforms/chibios/converters/promicro_to_kb2040/_pin_defs.h` と、KB20
 | Bootmagic | 無効 | **有効**（ESC [0,0] を押しながら接続） |
 | RGB Matrix 効果 | 4 個 | **42 個（Vial 照明タブで選べる全効果）** |
 | Vial 照明タブ | なし（lighting none） | **VialRGB** |
-| LED | 48 個、最大輝度 100 | 同じ |
+| LED | 48 個、最大輝度 100 | 48 個、**最大輝度 200** |
 | エンコーダ分解能 | 4 | 同じ |
 | 出力 | .hex | .uf2 |
 
@@ -96,10 +96,10 @@ sequenceDiagram
 | T3 | vial.json: PID 0x516B、hostOS 16、lighting vialrgb、8×7 |
 | T4 | keymap rules.mk: VIA/VIAL/VIALRGB 有効、HostOS 取り込み、32u4 用の無効化（QMK_SETTINGS など）が残っていない |
 | T5 | keymap.c: 6 層、0〜2 層が 32u4 版 Symmetria と同一、3〜5 層は全透過、HostOS 既定値 |
-| T6 | keymap config.h: UID が Symmetria と同じ、TD 32、LED 48、層 6、VialRGB で選べる 42 効果すべて有効（一覧は quantum/vialrgb_effects.inc から取得） |
+| T6 | keymap config.h: UID が Symmetria と同じ、TD 32、LED 48、最大輝度 200、層 6、VialRGB で選べる 42 効果すべて有効（一覧は quantum/vialrgb_effects.inc から取得） |
 | T9 | eeconfig_init_user で qsid 23 = ON、25 = 0 を設定 |
 | T10 | LED 対応表が Symmetria と同一（48 個、外側親指 3 個のみ LED なし） |
-| T11 | qmk_settings_slim.c と 32u4 用 hex.gz がない、matrix.c が Symmetria と同一 |
+| T11 | qmk_settings_slim.c と 32u4 用 hex.gz がない、matrix.c は Symmetria の読み取り関数をそのまま使い、アンチゴースト（`duplex_antighost_filter`、半分の行数 MATRIX_ROWS / 2）を通す。rules.mk に duplex_antighost.c |
 | T7 | `qmk compile -kb trek/symmetria_rp2040 -km default` 成功 |
 | T8 | trek_symmetria_rp2040_default.uf2 が生成される（128,000 B、text 63,748 B。2026-10-20 全 11 件 OK） |
 

@@ -16,6 +16,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "matrix.h"
 #include "quantum.h"
+#include "duplex_antighost.h"
+
+// アンチゴースト（keyboards/trek/docs/duplex-antighost-spec.md）
+//   スキャン結果は raw_scan に読み、ゴーストを除いたものを current_matrix に書く
+static duplex_antighost_t antighost;
+static matrix_row_t       raw_scan[MATRIX_ROWS];
 
 static const pin_t row_pins[MATRIX_ROWS] = MATRIX_ROW_PINS;
 static const pin_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
@@ -33,7 +39,7 @@ static void unselect_row(uint8_t row)
 
 static void unselect_rows(void)
 {
-    for(uint8_t x = 0; x < MATRIX_ROWS; x++) {
+    for(uint8_t x = 0; x < MATRIX_ROWS / 2; x++) {
         setPinInputHigh(row_pins[x]);
     }
 }
@@ -62,7 +68,7 @@ static void init_pins(void) {
   for (uint8_t x = 0; x < MATRIX_COLS; x++) {
     setPinInputHigh(col_pins[x]);
   }
-  for (uint8_t x = 0; x < MATRIX_ROWS; x++) {
+  for (uint8_t x = 0; x < MATRIX_ROWS / 2; x++) {
     setPinInputHigh(row_pins[x]);
   }
 }
@@ -138,21 +144,21 @@ static bool read_rows_on_col(matrix_row_t current_matrix[], uint8_t current_col)
 void matrix_init_custom(void) {
     // initialize key pins
     init_pins();
+    duplex_antighost_init(&antighost);
 }
 
 bool matrix_scan_custom(matrix_row_t current_matrix[])
 {
-  bool changed = false;
-
   // Set row, read cols
   for (uint8_t current_row = 0; current_row < MATRIX_ROWS / 2; current_row++) {
-    changed |= read_cols_on_row(current_matrix, current_row);
+    read_cols_on_row(raw_scan, current_row);
   }
   //else
   // Set col, read rows
   for (uint8_t current_col = 0; current_col < MATRIX_COLS; current_col++) {
-    changed |= read_rows_on_col(current_matrix, current_col);
+    read_rows_on_col(raw_scan, current_col);
   }
-  
-  return changed;
+
+  // ゴースト除去
+  return duplex_antighost_filter(&antighost, raw_scan, current_matrix, MATRIX_ROWS / 2, MATRIX_COLS);
 }

@@ -32,7 +32,7 @@
   #define RGB_DISABLE_WHEN_USB_SUSPENDED // turn off effects when suspended
   #define RGB_MATRIX_LED_PROCESS_LIMIT (RGB_MATRIX_LED_COUNT + 4) / 5
   #define RGB_MATRIX_LED_FLUSH_LIMIT 16
-  #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 100 /* 48 LEDs on USB: kept from the previous symmetria firmware */
+  #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 200 /* 48 LEDs on USB */
   #define RGB_MATRIX_DEFAULT_HUE 0
   #define RGB_MATRIX_DEFAULT_SAT 255
   #define RGB_MATRIX_DEFAULT_VAL 50

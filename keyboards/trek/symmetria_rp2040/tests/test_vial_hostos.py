@@ -56,6 +56,14 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 
+def c_function(src, name):
+    """Body of a top-level C function (from its name to the closing brace in column 0)."""
+    m = re.search(r"^[\w ]*\b" + name + r"\s*\([^)]*\)\s*\{", src, re.M)
+    if m is None:
+        return None
+    return src[m.start():src.index("\n}", m.end()) + 2]
+
+
 def strip_c_comments(src):
     src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
     return re.sub(r"//[^\n]*", "", src)
@@ -214,7 +222,7 @@ class StaticTests(unittest.TestCase):
         self.assertRegex(cfg, r"#define VIAL_TAP_DANCE_ENTRIES 32\b")
         self.assertNotIn("VIAL_COMBO_ENTRIES", cfg)
         self.assertRegex(cfg, r"#define RGB_MATRIX_LED_COUNT 48\b")
-        self.assertRegex(cfg, r"#define RGB_MATRIX_MAXIMUM_BRIGHTNESS 100\b")
+        self.assertRegex(cfg, r"#define RGB_MATRIX_MAXIMUM_BRIGHTNESS 200\b")
         self.assertRegex(cfg, r"#define RGB_MATRIX_KEYPRESSES\b")
         effects = sorted(re.findall(r"#define ENABLE_RGB_MATRIX_(\w+)", cfg))
         self.assertEqual(len(VIALRGB_EFFECTS), 42)
@@ -239,10 +247,26 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(led_config(src), led_config(avr))
 
     def test_t11_files(self):
-        """Spec section 5: no 32u4 leftovers; the scanner is shared with trek/symmetria."""
+        """Spec section 5: no 32u4 leftovers; the scanner is trek/symmetria's plus the duplex anti-ghost filter."""
         self.assertFalse((KM_DIR / "qmk_settings_slim.c").exists(), "conflicts with Vial's full QMK Settings")
         self.assertEqual(list(KB_DIR.glob("*.hex*")), [], "32u4 firmware must not ship with the KB2040 port")
-        self.assertEqual(read(KB_DIR / "matrix.c"), read(AVR_DIR / "matrix.c"))
+        src = strip_c_comments(read(KB_DIR / "matrix.c"))
+        avr = strip_c_comments(read(AVR_DIR / "matrix.c"))
+        # the per-direction readers are unchanged from trek/symmetria
+        for fn in ("read_cols_on_row", "read_rows_on_col", "select_row", "unselect_row", "select_col", "unselect_col"):
+            self.assertEqual(c_function(src, fn), c_function(avr, fn), f"{fn}() differs from trek/symmetria")
+        # anti-ghost (keyboards/trek/docs/duplex-antighost-spec.md)
+        self.assertIn('#include "duplex_antighost.h"', src)
+        self.assertRegex(src, r"static\s+matrix_row_t\s+raw_scan\[MATRIX_ROWS\]\s*;")
+        self.assertRegex(c_function(src, "matrix_init_custom"), r"duplex_antighost_init\(\s*&antighost\s*\)")
+        scan = c_function(src, "matrix_scan_custom")
+        self.assertRegex(scan, r"read_cols_on_row\(\s*raw_scan\s*,")
+        self.assertRegex(scan, r"read_rows_on_col\(\s*raw_scan\s*,")
+        self.assertRegex(scan, r"return\s+duplex_antighost_filter\(\s*&antighost\s*,\s*raw_scan\s*,\s*current_matrix\s*,"
+                               r"\s*MATRIX_ROWS\s*/\s*2\s*,\s*MATRIX_COLS\s*\)\s*;")
+        # only the 4 real row pins are touched (row_pins[4..7] are 0 = GP0, the LED pin)
+        self.assertNotRegex(src, r"x\s*<\s*MATRIX_ROWS\s*;")
+        self.assertRegex(read(KB_DIR / "rules.mk"), r"(?m)^SRC\s*\+=\s*duplex_antighost\.c\b")
 
 
 @unittest.skipUnless(os.environ.get("SYMMETRIA_RP2040_BUILD") == "1", "set SYMMETRIA_RP2040_BUILD=1 to run build tests")

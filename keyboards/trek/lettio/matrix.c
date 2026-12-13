@@ -16,6 +16,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 //#include "matrix.h"
 #include "quantum.h"
+#include "duplex_antighost.h"
+
+// アンチゴースト（keyboards/trek/docs/duplex-antighost-spec.md）
+//   スキャン結果は raw_scan に読み、ゴーストを除いたものを current_matrix に書く
+static duplex_antighost_t antighost;
+static matrix_row_t       raw_scan[MATRIX_ROWS];
 
 // ジョイスティック（JS-16）押し込みスイッチ
 //   キーマトリクスに実スイッチが結線されていない [7,5] へ注入し、
@@ -147,26 +153,30 @@ static bool read_rows_on_col(matrix_row_t current_matrix[], uint8_t current_col)
 void matrix_init_custom(void) {
     // initialize key pins
     init_pins();
+    duplex_antighost_init(&antighost);
     setPinInputHigh(JS_SW_PIN);
 }
 
 bool matrix_scan_custom(matrix_row_t current_matrix[])
 {
-  bool changed = false;
+  // ジョイスティック押し込み [7,5] の前回値（フィルタが current_matrix を書き換える前に保存）
+  matrix_row_t prev_bit = current_matrix[JS_SW_ROW] & (MATRIX_ROW_SHIFTER << JS_SW_COL);
 
   // Set row, read cols
   for (uint8_t current_row = 0; current_row < MATRIX_ROWS / 2; current_row++) {
-    changed |= read_cols_on_row(current_matrix, current_row);
+    read_cols_on_row(raw_scan, current_row);
   }
 
   // Set col, read rows
   for (uint8_t current_col = 0; current_col < MATRIX_COLS; current_col++) {
-    changed |= read_rows_on_col(current_matrix, current_col);
+    read_rows_on_col(raw_scan, current_col);
   }
+
+  // ゴースト除去（マトリクス外の [7,5] は raw_scan に入らない）
+  bool changed = duplex_antighost_filter(&antighost, raw_scan, current_matrix, MATRIX_ROWS / 2, MATRIX_COLS);
 
   // JS-16 SW (GP13) → [7,5]
   matrix_row_t sw_bit   = !readPin(JS_SW_PIN) ? (MATRIX_ROW_SHIFTER << JS_SW_COL) : 0;
-  matrix_row_t prev_bit = current_matrix[JS_SW_ROW] & (MATRIX_ROW_SHIFTER << JS_SW_COL);
   if (prev_bit != sw_bit) changed = true;
   current_matrix[JS_SW_ROW] = (current_matrix[JS_SW_ROW] & ~(MATRIX_ROW_SHIFTER << JS_SW_COL)) | sw_bit;
 
